@@ -23,6 +23,7 @@ Usage:
     python src/train_tf.py --arch dscnn --width 128 --depth 6 --mixup 0.2
     python src/train_tf.py --rebuild-cache          # recompute MFCC cache
     python src/train_tf.py --smoke                   # 1 epoch on a tiny subset
+    python src/train_tf.py --amplitude-norm rms --run-name norm_rms --rebuild-cache
 
 The int8 .tflite is the artifact you flash / import into Edge Impulse.
 
@@ -43,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -856,6 +858,11 @@ def main() -> None:
     ap.add_argument("--frame-stride-ms", type=float, default=None,
                     help="Override MFCC frame stride in ms (default from config, ~20 ms). "
                          "Set to 40 ms to skip every other frame.")
+    ap.add_argument("--amplitude-norm", default="none",
+                    choices=("none", "peak", "rms", "active_rms", "c0_max", "pcen"),
+                    help="Even out clip loudness before training. none is the current "
+                         "baseline. See normalization/methods.py. Requires its own "
+                         "feature cache (--rebuild-cache on the first run).")
     ap.add_argument("--tag", default="",
                     help="Optional suffix for extra artifacts (curves / root keras).")
     ap.add_argument("--rebuild-cache", action="store_true")
@@ -883,6 +890,14 @@ def main() -> None:
     # Bind the frontend to this `p` so --frame-stride-ms / --sample-rate apply
     # for both tf.signal and CMSIS-DSP backends.
     p, frontend = make_frontend(cfg, p=p)
+    norm_meta = {"method": "none"}
+    if args.amplitude_norm != "none":
+        if str(PROJECT_ROOT) not in sys.path:
+            sys.path.insert(0, str(PROJECT_ROOT))
+        from normalization.methods import norm_record, wrap_frontend
+        norm_meta = norm_record(args.amplitude_norm, cfg)
+        frontend = wrap_frontend(frontend, p, args.amplitude_norm, cfg)
+        print(f"[norm] {args.amplitude_norm}: {norm_meta['summary']}")
 
     # ---- output directory ------------------------------------------------
     if args.run_name is None:
@@ -904,11 +919,20 @@ def main() -> None:
     # Include clip_ms so a 1 s v2 cache cannot silently reuse a 2 s cache.
     stride_ms_str = f"{p.frame_stride_ms:.0f}"
     clip_ms = int(cfg["audio"]["clip_ms"])
+    # A different loudness method must not reuse the baseline MFCC cache.
+    norm_suffix = "" if args.amplitude_norm == "none" else f"_{args.amplitude_norm}"
     cache_path = PROJECT_ROOT / (
-        f"mfcc_cache_sr{p.sample_rate}_clip{clip_ms}_stride{stride_ms_str}ms.npz"
+        f"mfcc_cache_sr{p.sample_rate}_clip{clip_ms}_stride{stride_ms_str}ms"
+        f"{norm_suffix}.npz"
     )
-    print(f"[dsp] MFCC backend: {backend}  cache={cache_path.name}  "
-          f"clip={clip_ms}ms frames={p.num_frames}")
+    if args.amplitude_norm == "none":
+        cache_backend = backend
+    elif args.amplitude_norm == "pcen":
+        cache_backend = "pcen"
+    else:
+        cache_backend = f"{backend}+{args.amplitude_norm}"
+    print(f"[dsp] MFCC backend: {backend}  amplitude_norm={args.amplitude_norm}  "
+          f"cache={cache_path.name}  clip={clip_ms}ms frames={p.num_frames}")
 
     root = Path(args.data_dir)
     labels = resolve_labels(root, cache_path=cache_path, rebuild=args.rebuild_cache)
@@ -925,7 +949,7 @@ def main() -> None:
             print("[warn] --noise-aug only applies while (re)building the cache; "
                   "add --rebuild-cache to bake noisy clips in.")
     X, y, split = load_features(root, labels, p, seed, frontend, cache_path,
-                                backend=backend,
+                                backend=cache_backend,
                                 rebuild=args.rebuild_cache, noise_aug=noise_aug_cfg)
 
     # Split: prefer the clip-level split stored in the cache (keeps noisy copies
@@ -1105,11 +1129,12 @@ def main() -> None:
             "num_frames": p.num_frames,
         },
         "dsp": {
-            "backend": backend,
+            "backend": "pcen" if args.amplitude_norm == "pcen" else backend,
             "window": (cfg.get("dsp", {}) or {}).get("window", "hann"),
             "q15_output_scale": (cfg.get("dsp", {}) or {}).get("q15_output_scale",
                                                                0.0078125),
         },
+        "amplitude_norm": norm_meta,
         "feature_norm": {"mean": float(mean), "std": float(std)},
         "train": {
             "arch": args.arch, "width": args.width, "depth": args.depth,

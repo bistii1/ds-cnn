@@ -18,3 +18,13 @@ runs/**/kws_tf_savedmodel/
 !runs/skip_frame_v2/kws_tf_savedmodel/
 !runs/baseline_v2/kws_tf.keras
 !runs/baseline_v2/kws_tf_savedmodel/
+!runs/norm_peak/kws_tf.keras
+!runs/norm_peak/kws_tf_savedmodel/
+!runs/norm_rms/kws_tf.keras
+!runs/norm_rms/kws_tf_savedmodel/
+!runs/norm_active_rms/kws_tf.keras
+!runs/norm_active_rms/kws_tf_savedmodel/
+!runs/norm_c0_max/kws_tf.keras
+!runs/norm_c0_max/kws_tf_savedmodel/
+!runs/norm_pcen/kws_tf.keras
+!runs/norm_pcen/kws_tf_savedmodel/

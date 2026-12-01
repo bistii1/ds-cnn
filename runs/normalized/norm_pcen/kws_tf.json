@@ -1,0 +1,93 @@
+{
+  "run_name": "norm_pcen",
+  "dataset": "snowballlab/30-keywords-v2",
+  "clip_ms": 1000,
+  "labels": [
+    "answer",
+    "back",
+    "call",
+    "close",
+    "down",
+    "eight",
+    "five",
+    "four",
+    "go",
+    "help",
+    "left",
+    "next",
+    "nine",
+    "no",
+    "one",
+    "open",
+    "play",
+    "previous",
+    "record",
+    "right",
+    "search",
+    "seven",
+    "six",
+    "start",
+    "stop",
+    "three",
+    "two",
+    "up",
+    "yes",
+    "zero"
+  ],
+  "test_acc": 0.9290000200271606,
+  "feature_shape": [
+    49,
+    13,
+    1
+  ],
+  "mfcc": {
+    "sample_rate": 16000,
+    "frame_length": 480,
+    "frame_step": 320,
+    "fft_length": 512,
+    "num_mel_bins": 48,
+    "num_mfcc": 13,
+    "lower_hz": 20.0,
+    "upper_hz": 7600.0,
+    "frame_stride_ms": 20.0,
+    "num_frames": 49
+  },
+  "dsp": {
+    "backend": "pcen",
+    "window": "hann",
+    "q15_output_scale": 0.0078125
+  },
+  "amplitude_norm": {
+    "method": "pcen",
+    "summary": "Replace log compression with per-channel energy normalization (s=0.025, alpha=0.98, delta=2, r=0.5). TensorFlow mel front-end, not CMSIS arm_mfcc.",
+    "target_dbfs": -20.0,
+    "trim_top_db": 30.0,
+    "max_boost_db": 20.0,
+    "peak_target_dbfs": -1.0,
+    "peak_ceiling": 0.98,
+    "pcen": {
+      "s": 0.025,
+      "alpha": 0.98,
+      "delta": 2.0,
+      "r": 0.5,
+      "eps": 1e-06
+    }
+  },
+  "feature_norm": {
+    "mean": 0.3862099349498749,
+    "std": 3.0059235095977783
+  },
+  "train": {
+    "arch": "dscnn",
+    "width": 128,
+    "depth": 6,
+    "width_taper": null,
+    "epochs": 80,
+    "mixup": 0.2,
+    "label_smoothing": 0.0
+  },
+  "int8_tflite": "kws_tf_int8.tflite",
+  "saved_model_dir": "kws_tf_savedmodel",
+  "noise_aug": "none",
+  "n_params": 120862
+}

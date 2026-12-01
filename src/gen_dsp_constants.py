@@ -72,10 +72,12 @@ def main() -> None:
     ap.add_argument("--json", default=str(PROJECT_ROOT / "kws_tf.json"),
                     help="model metadata (for feature_norm mean/std); optional")
     ap.add_argument("--out", default=str(PROJECT_ROOT / "dsp_constants.h"))
+    ap.add_argument("--frame-stride-ms", type=float, default=None,
+                    help="Override MFCC frame stride (e.g. 40 for skip-frame).")
     args = ap.parse_args()
 
     cfg = load_config()
-    p = MFCCParams(cfg)
+    p = MFCCParams(cfg, frame_stride_ms=args.frame_stride_ms)
     dsp_cfg = cfg.get("dsp", {}) or {}
     window_kind = (args.window or str(dsp_cfg.get("window", "hann"))).lower()
 
